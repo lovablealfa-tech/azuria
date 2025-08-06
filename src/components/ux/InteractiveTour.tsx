@@ -1,21 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { X, ChevronLeft, ChevronRight, Play, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
-import { 
-  X, 
-  ArrowLeft, 
-  ArrowRight, 
-  Play, 
-  SkipForward, 
-  Target, 
-  Sparkles, 
-  Lightbulb,
-  Zap,
-  Star,
-  CheckCircle2
-} from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -23,692 +9,440 @@ interface TourStep {
   id: string;
   title: string;
   description: string;
-  target?: string; // CSS selector
-  position?: 'top' | 'bottom' | 'left' | 'right' | 'center';
+  target: string;
+  position: 'top' | 'bottom' | 'left' | 'right' | 'center';
+  icon?: React.ReactNode;
   action?: () => void;
-  content?: React.ReactNode;
-  spotlight?: boolean;
-  icon?: 'target' | 'sparkles' | 'lightbulb' | 'zap' | 'star';
-  type?: 'default' | 'highlight' | 'success' | 'feature';
 }
 
 interface InteractiveTourProps {
   steps: TourStep[];
   isOpen: boolean;
   onClose: () => void;
-  onComplete: () => void;
-  tourName: string;
+  onComplete?: () => void;
+  className?: string;
 }
 
-const stepIcons = {
-  target: Target,
-  sparkles: Sparkles,
-  lightbulb: Lightbulb,
-  zap: Zap,
-  star: Star
-};
+const TOUR_STEPS: TourStep[] = [
+  {
+    id: 'welcome',
+    title: '👋 Bem-vindo ao Azuria+',
+    description:
+      'Sua plataforma completa de precificação inteligente com IA. Vamos te mostrar as principais funcionalidades em 4 passos rápidos.',
+    target: 'h1, [data-tour="hero-title"], .hero-section h1',
+    position: 'center',
+    icon: <Play className="w-5 h-5" />,
+  },
+  {
+    id: 'ai-features',
+    title: '✨ Inteligência Artificial',
+    description:
+      'Nossa nova Calculadora em Lote + IA combina cálculos inteligentes, análise competitiva e sugestões automáticas para otimizar sua precificação.',
+    target: '[data-tour="ai-features"], .intelligent-batch-banner',
+    position: 'center',
+  },
+  {
+    id: 'app-features',
+    title: '🚀 Funcionalidades do App',
+    description:
+      'Explore nossas ferramentas de precificação com IA, templates personalizáveis, analytics em tempo real e automação de workflows.',
+    target: '.features-section, [data-tour="features"], .feature-grid',
+    position: 'top',
+  },
+  {
+    id: 'plans',
+    title: '💎 Escolha seu Plano',
+    description:
+      'Comece com nosso plano gratuito ou upgrade para recursos avançados de IA e automação. Teste grátis por 7 dias!',
+    target: '.plans-section, [data-tour="plans"], section:nth-of-type(2)',
+    position: 'top',
+  },
+];
 
-const typeStyles = {
-  default: 'border-primary/30 bg-background/95',
-  highlight: 'border-yellow-400/50 bg-gradient-to-br from-yellow-50/95 to-orange-50/95',
-  success: 'border-green-400/50 bg-gradient-to-br from-green-50/95 to-emerald-50/95',
-  feature: 'border-blue-400/50 bg-gradient-to-br from-blue-50/95 to-indigo-50/95'
-};
-
-export const InteractiveTour: React.FC<InteractiveTourProps> = ({
-  steps,
+const InteractiveTour: React.FC<InteractiveTourProps> = ({
+  steps = TOUR_STEPS,
   isOpen,
   onClose,
   onComplete,
-  tourName
+  className,
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
+  const [isVisible, setIsVisible] = useState(false);
   const [targetElement, setTargetElement] = useState<HTMLElement | null>(null);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
-  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [cardPosition, setCardPosition] = useState({ top: 0, left: 0 });
   const cardRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
 
   const currentStepData = steps[currentStep];
-  const isLastStep = currentStep === steps.length - 1;
-  const isFirstStep = currentStep === 0;
-  const progress = ((currentStep + 1) / steps.length) * 100;
 
-  const StepIcon = stepIcons[currentStepData?.icon || 'target'];
-
-  // Enhanced spotlight effect
-  // Função para calcular a posição do card
-  const calculatePosition = (element: HTMLElement, rect: DOMRect) => {
-    const tooltipOffset = 30;
-    const cardWidth = 400; // increased width
-    const cardHeight = 350; // estimated height
-    const padding = 20;
-    
-    let top = rect.top + window.scrollY;
-    let left = rect.left + window.scrollX;
-    
-    switch (currentStepData.position) {
-      case 'bottom':
-        top = rect.bottom + window.scrollY + tooltipOffset;
-        left = rect.left + window.scrollX + rect.width / 2 - cardWidth / 2;
-        break;
-      case 'top':
-        top = rect.top + window.scrollY - tooltipOffset - cardHeight;
-        left = rect.left + window.scrollX + rect.width / 2 - cardWidth / 2;
-        break;
-      case 'right':
-        top = rect.top + window.scrollY + rect.height / 2 - cardHeight / 2;
-        left = rect.right + window.scrollX + tooltipOffset;
-        break;
-      case 'left':
-        top = rect.top + window.scrollY + rect.height / 2 - cardHeight / 2;
-        left = rect.left + window.scrollX - tooltipOffset - cardWidth;
-        break;
-      default:
-        top = rect.bottom + window.scrollY + tooltipOffset;
-        left = rect.left + window.scrollX + rect.width / 2 - cardWidth / 2;
-    }
-    
-    // Garantir que o card fique dentro da viewport
-    const viewport = {
-      width: window.innerWidth,
-      height: window.innerHeight,
-      scrollY: window.scrollY
-    };
-    
-    // Ajustar horizontalmente
-    if (left < padding) left = padding;
-    if (left + cardWidth > viewport.width - padding) {
-      left = viewport.width - cardWidth - padding;
-    }
-    
-    // Ajustar verticalmente considerando scroll
-    const minTop = viewport.scrollY + padding;
-    const maxTop = viewport.scrollY + viewport.height - cardHeight - padding;
-    
-    if (top < minTop) top = minTop;
-    if (top > maxTop) top = maxTop;
-    
-    setPosition({ top, left });
-    setIsTransitioning(false);
-  };
-
-  const positionCard = () => {
-    if (!currentStepData || isTransitioning) return;
-    
-    setIsTransitioning(true);
-    
-    // Para o primeiro passo sem target, scroll para o topo
-    if (!currentStepData.target) {
-      window.scrollTo({ 
-        top: 0, 
-        behavior: 'smooth' 
-      });
-      
-      // Centralizar o card na tela
-      setPosition({ 
-        top: window.innerHeight / 2 - 200, 
-        left: window.innerWidth / 2 - 200 
-      });
-      
-      setTimeout(() => setIsTransitioning(false), 300);
-      return;
-    }
-
-    try {
-      const element = document.querySelector(currentStepData.target) as HTMLElement;
-      if (element) {
-        setTargetElement(element);
-        
-        // Scroll para o elemento primeiro
-        element.scrollIntoView({ 
-          behavior: 'smooth', 
-          block: 'center' 
-        });
-        
-        // Aguardar scroll completar antes de calcular posição
-        setTimeout(() => {
-          try {
-            const rect = element.getBoundingClientRect();
-            
-            // Verificar se o elemento está visível
-            if (rect.width === 0 && rect.height === 0) {
-              console.warn('Elemento alvo não está visível na viewport');
-              // Tentar novamente o scroll
-              element.scrollIntoView({ 
-                behavior: 'smooth', 
-                block: 'center' 
-              });
-              
-              // Adiar o cálculo para dar tempo ao scroll
-              setTimeout(() => {
-                const updatedRect = element.getBoundingClientRect();
-                if (updatedRect.width > 0 || updatedRect.height > 0) {
-                  calculatePosition(element, updatedRect);
-                } else {
-                  // Fallback para centralizar o card se o elemento ainda não estiver visível
-                  setPosition({ 
-                    top: window.innerHeight / 2 - 200, 
-                    left: window.innerWidth / 2 - 200 
-                  });
-                  setIsTransitioning(false);
-                }
-              }, 500);
-              return;
-            }
-            
-            calculatePosition(element, rect);
-            
-            // Enhanced spotlight effect
-            if (currentStepData.spotlight) {
-              try {
-                createSpotlight(element);
-                
-                // Pulse effect on target element
-                element.style.position = 'relative';
-                element.style.zIndex = '9999';
-                element.style.animation = 'pulse 2s infinite';
-                element.style.boxShadow = `
-                  0 0 0 4px hsl(var(--primary) / 0.6),
-                  0 0 0 8px hsl(var(--primary) / 0.3),
-                  0 0 20px hsl(var(--primary) / 0.4)
-                `;
-                element.style.borderRadius = '12px';
-                element.style.transition = 'all 0.3s ease';
-              } catch (error) {
-                console.error('Error applying spotlight effect:', error);
-              }
-            }
-          } catch (error) {
-            console.error('Error calculating position:', error);
-            // Fallback para centralizar o card
-            setPosition({ 
-              top: window.innerHeight / 2 - 200, 
-              left: window.innerWidth / 2 - 200 
-            });
-            setIsTransitioning(false);
-          }
-        }, 400);
-      } else {
-        console.warn(`Element with selector "${currentStepData.target}" not found`);
-        // Se o elemento não for encontrado, posicionar o card no centro da tela
-        setPosition({ 
-          top: window.innerHeight / 2 - 200, 
-          left: window.innerWidth / 2 - 200 
-        });
-        setTimeout(() => setIsTransitioning(false), 300);
+  // Função para encontrar o elemento alvo
+  const findTargetElement = useCallback(
+    (target: string): HTMLElement | null => {
+      const selectors = target.split(', ');
+      for (const selector of selectors) {
+        const element = document.querySelector(selector.trim()) as HTMLElement;
+        if (element) {
+          return element;
+        }
       }
-    } catch (error) {
-      console.error('Error positioning card:', error);
-      // Fallback para centralizar o card
-      setPosition({ 
-        top: window.innerHeight / 2 - 200, 
-        left: window.innerWidth / 2 - 200 
-      });
-      setTimeout(() => setIsTransitioning(false), 300);
-    }
-  };
+      return null;
+    },
+    []
+  );
 
-  const createSpotlight = (element: HTMLElement) => {
-    const spotlightOverlay = document.createElement('div');
-    spotlightOverlay.id = 'tour-spotlight';
-    spotlightOverlay.style.cssText = `
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      background: radial-gradient(circle at center, transparent 120px, rgba(0,0,0,0.7) 120px);
-      pointer-events: none;
-      z-index: 9998;
-      transition: all 0.3s ease;
-    `;
-    
-    document.body.appendChild(spotlightOverlay);
-    
-    const rect = element.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    
-    spotlightOverlay.style.background = `
-      radial-gradient(
-        circle at ${centerX}px ${centerY}px, 
-        transparent ${Math.max(rect.width, rect.height) / 2 + 20}px, 
-        rgba(0,0,0,0.7) ${Math.max(rect.width, rect.height) / 2 + 40}px
-      )
-    `;
-  };
+  // Função para calcular a posição do card
+  const calculateCardPosition = useCallback(
+    (element: HTMLElement | null, position: string) => {
+      if (!element || !cardRef.current) {
+        return { top: window.innerHeight / 2, left: window.innerWidth / 2 };
+      }
 
-  const removeSpotlight = () => {
-    const spotlight = document.getElementById('tour-spotlight');
-    if (spotlight) {
-      spotlight.remove();
-    }
-  };
+      const rect = element.getBoundingClientRect();
+      const cardRect = cardRef.current.getBoundingClientRect();
+      const padding = 20;
 
-  useEffect(() => {
-    if (!isOpen) {
-      removeSpotlight();
-      return;
-    }
+      let top = 0;
+      let left = 0;
 
-    setIsTransitioning(true);
+      switch (position) {
+        case 'top':
+          top = rect.top - cardRect.height - padding;
+          left = rect.left + (rect.width - cardRect.width) / 2;
+          break;
+        case 'bottom':
+          top = rect.bottom + padding;
+          left = rect.left + (rect.width - cardRect.width) / 2;
+          break;
+        case 'left':
+          top = rect.top + (rect.height - cardRect.height) / 2;
+          left = rect.left - cardRect.width - padding;
+          break;
+        case 'right':
+          top = rect.top + (rect.height - cardRect.height) / 2;
+          left = rect.right + padding;
+          break;
+        case 'center':
+        default:
+          top = window.innerHeight / 2 - cardRect.height / 2;
+          left = window.innerWidth / 2 - cardRect.width / 2;
+          break;
+      }
 
-    // Para o primeiro passo sem target, scroll para o topo
-    if (!currentStepData?.target) {
-      window.scrollTo({ 
-        top: 0, 
-        behavior: 'smooth' 
-      });
-      
-      // Centralizar o card na tela
-      setPosition({ 
-        top: window.innerHeight / 2 - 200, 
-        left: window.innerWidth / 2 - 200 
-      });
-      
-      setTimeout(() => setIsTransitioning(false), 300);
-      return;
-    }
+      // Ajustar para manter dentro da viewport
+      top = Math.max(
+        padding,
+        Math.min(top, window.innerHeight - cardRect.height - padding)
+      );
+      left = Math.max(
+        padding,
+        Math.min(left, window.innerWidth - cardRect.width - padding)
+      );
 
-    const element = document.querySelector(currentStepData.target) as HTMLElement;
+      return { top, left };
+    },
+    []
+  );
+
+  // Função para aplicar o spotlight no elemento
+  const applySpotlight = useCallback((element: HTMLElement | null) => {
+    // Remover spotlight anterior
+    document.querySelectorAll('.tour-spotlight').forEach(el => {
+      el.classList.remove('tour-spotlight');
+    });
+
     if (element) {
-      setTargetElement(element);
-      
-      // Scroll para o elemento primeiro
-      element.scrollIntoView({ 
-        behavior: 'smooth', 
-        block: 'center' 
+      element.classList.add('tour-spotlight');
+      // Scroll suave para o elemento
+      element.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+        inline: 'center',
       });
-      
-      // Aguardar scroll completar antes de calcular posição
-      setTimeout(() => {
-        const rect = element.getBoundingClientRect();
-        const tooltipOffset = 30;
-        const cardWidth = 400; // increased width
-        const cardHeight = 350; // estimated height
-        
-        // Garantir que o elemento está visível na viewport
-        if (rect.top === 0 && rect.bottom === 0) {
-          console.warn('Elemento alvo não está visível na viewport');
-          // Tentar novamente o scroll
-          element.scrollIntoView({ 
-            behavior: 'smooth', 
-            block: 'center' 
-          });
-          
-          // Adiar o cálculo para dar tempo ao scroll
-          setTimeout(() => setIsTransitioning(false), 500);
-          return;
-        }
-        
-        let top = rect.top + window.scrollY;
-        let left = rect.left + window.scrollX;
-        
-        switch (currentStepData.position) {
-          case 'bottom':
-            top = rect.bottom + window.scrollY + tooltipOffset;
-            left = rect.left + window.scrollX + rect.width / 2 - cardWidth / 2;
-            break;
-          case 'top':
-            top = rect.top + window.scrollY - tooltipOffset - cardHeight;
-            left = rect.left + window.scrollX + rect.width / 2 - cardWidth / 2;
-            break;
-          case 'right':
-            top = rect.top + window.scrollY + rect.height / 2 - cardHeight / 2;
-            left = rect.right + window.scrollX + tooltipOffset;
-            break;
-          case 'left':
-            top = rect.top + window.scrollY + rect.height / 2 - cardHeight / 2;
-            left = rect.left + window.scrollX - tooltipOffset - cardWidth;
-            break;
-          default:
-            top = rect.bottom + window.scrollY + tooltipOffset;
-            left = rect.left + window.scrollX + rect.width / 2 - cardWidth / 2;
-        }
-        
-        // Garantir que o card fique dentro da viewport
-        const padding = 20;
-        const viewport = {
-          width: window.innerWidth,
-          height: window.innerHeight,
-          scrollY: window.scrollY
-        };
-        
-        // Ajustar horizontalmente
-        if (left < padding) left = padding;
-        if (left + cardWidth > viewport.width - padding) {
-          left = viewport.width - cardWidth - padding;
-        }
-        
-        // Ajustar verticalmente considerando scroll
-        const minTop = viewport.scrollY + padding;
-        const maxTop = viewport.scrollY + viewport.height - cardHeight - padding;
-        
-        if (top < minTop) top = minTop;
-        if (top > maxTop) top = maxTop;
-        
-        // Garantir que o card não fique fora da tela
-        if (left < 0) left = padding;
-        if (left + cardWidth > window.innerWidth) {
-          left = window.innerWidth - cardWidth - padding;
-        }
-        
-        setPosition({ top, left });
-        
-        // Enhanced spotlight effect
-        if (currentStepData.spotlight) {
-          try {
-            createSpotlight(element);
-            
-            // Pulse effect on target element
-            element.style.position = 'relative';
-            element.style.zIndex = '9999';
-            element.style.animation = 'pulse 2s infinite';
-            element.style.boxShadow = `
-              0 0 0 4px hsl(var(--primary) / 0.6),
-              0 0 0 8px hsl(var(--primary) / 0.3),
-              0 0 20px hsl(var(--primary) / 0.4)
-            `;
-            element.style.borderRadius = '12px';
-            element.style.transition = 'all 0.3s ease';
-          } catch (error) {
-            console.error('Error applying spotlight effect:', error);
-          }
-        }
-        
-        // Aumentar o tempo de espera para garantir que a transição seja concluída
-        setTimeout(() => setIsTransitioning(false), 500);
-      }, 400);
+    }
+  }, []);
+
+  // Função para posicionar o tour
+  const positionTour = useCallback(() => {
+    if (!currentStepData) return;
+
+    const element = findTargetElement(currentStepData.target);
+    setTargetElement(element);
+    applySpotlight(element);
+
+    // Aguardar um pouco para o scroll terminar
+    setTimeout(() => {
+      const position = calculateCardPosition(element, currentStepData.position);
+      setCardPosition(position);
+    }, 300);
+  }, [
+    currentStepData,
+    findTargetElement,
+    calculateCardPosition,
+    applySpotlight,
+  ]);
+
+  // Efeito para mostrar/esconder o tour
+  useEffect(() => {
+    if (isOpen) {
+      setIsVisible(true);
+      document.body.style.overflow = 'hidden';
+      positionTour();
     } else {
-      console.warn(`Element with selector "${currentStepData.target}" not found`);
-      // Se o elemento não for encontrado, posicionar o card no centro da tela
-      setPosition({ 
-        top: window.innerHeight / 2 - 200, 
-        left: window.innerWidth / 2 - 200 
+      setIsVisible(false);
+      document.body.style.overflow = '';
+      // Remover spotlight
+      document.querySelectorAll('.tour-spotlight').forEach(el => {
+        el.classList.remove('tour-spotlight');
       });
-      setTimeout(() => setIsTransitioning(false), 300);
     }
 
     return () => {
-      removeSpotlight();
-      if (element && currentStepData?.spotlight) {
-        try {
-          element.style.position = '';
-          element.style.zIndex = '';
-          element.style.boxShadow = '';
-          element.style.borderRadius = '';
-          element.style.transition = '';
-          element.style.animation = '';
-        } catch (error) {
-          console.error('Error removing spotlight effect:', error);
-        }
+      document.body.style.overflow = '';
+    };
+  }, [isOpen, positionTour]);
+
+  // Efeito para reposicionar quando mudar de step
+  useEffect(() => {
+    if (isVisible) {
+      positionTour();
+    }
+  }, [currentStep, isVisible, positionTour]);
+
+  // Efeito para reposicionar no resize
+  useEffect(() => {
+    const handleResize = () => {
+      if (isVisible) {
+        positionTour();
       }
     };
-  }, [currentStep, isOpen, currentStepData]);
 
-  const nextStep = () => {
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [isVisible, positionTour]);
+
+  const handleNext = () => {
     if (currentStepData.action) {
       currentStepData.action();
     }
-    
-    if (isLastStep) {
-      onComplete();
-      onClose();
+
+    if (currentStep < steps.length - 1) {
+      setCurrentStep(currentStep + 1);
     } else {
-      setCurrentStep(prev => prev + 1);
+      handleComplete();
     }
   };
 
-  const prevStep = () => {
-    if (!isFirstStep) {
-      setCurrentStep(prev => prev - 1);
+  const handlePrevious = () => {
+    if (currentStep > 0) {
+      setCurrentStep(currentStep - 1);
     }
   };
 
-  const skipTour = () => {
-    removeSpotlight();
+  const handleComplete = () => {
+    onComplete?.();
     onClose();
+    setCurrentStep(0);
   };
 
-  const goToStep = (stepIndex: number) => {
-    setCurrentStep(stepIndex);
+  const handleSkip = () => {
+    onClose();
+    setCurrentStep(0);
   };
 
-  if (!isOpen) return null;
+  if (!isVisible) return null;
 
   return (
     <>
-      {/* Enhanced Backdrop */}
-      <motion.div 
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-gradient-to-br from-black/60 to-black/40 backdrop-blur-[2px] z-40" 
+      {/* Overlay sem blur excessivo */}
+      <div
+        ref={overlayRef}
+        className="fixed inset-0 z-[9998] bg-black/20 transition-all duration-300"
+        onClick={handleSkip}
       />
 
-      {/* Tour Card */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={currentStep}
-          ref={cardRef}
-          initial={{ 
-            opacity: 0, 
-            scale: 0.9, 
-            y: 20,
-            rotateX: -10
-          }}
-          animate={{ 
-            opacity: 1, 
-            scale: 1, 
-            y: 0,
-            rotateX: 0
-          }}
-          exit={{ 
-            opacity: 0, 
-            scale: 0.95, 
-            y: -10,
-            rotateX: 5
-          }}
-          transition={{ 
-            duration: 0.3,
-            type: "spring",
-            damping: 25,
-            stiffness: 300
-          }}
-          className="fixed z-50 tour-card"
-          style={{
-            top: `${position.top}px`,
-            left: `${position.left}px`,
-            transform: currentStepData.target ? 'none' : 'translate(-50%, -50%)'
-          }}
-        >
-          <Card className={cn(
-            "w-96 shadow-2xl backdrop-blur-md border-2 transition-all duration-300",
-            typeStyles[currentStepData?.type || 'default'],
-            isTransitioning && "scale-95 opacity-75"
-          )}>
-            {/* Progress Bar */}
-            <div className="absolute top-0 left-0 right-0 h-1 bg-muted/30 rounded-t-lg overflow-hidden">
-              <motion.div
-                className="h-full bg-gradient-to-r from-primary to-primary/80"
-                initial={{ width: 0 }}
-                animate={{ width: `${progress}%` }}
-                transition={{ duration: 0.5, ease: "easeOut" }}
-              />
-            </div>
-
-            <CardHeader className="pb-4 pt-6">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <motion.div
-                    initial={{ scale: 0, rotate: -180 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    transition={{ delay: 0.2, type: "spring" }}
-                    className={cn(
-                      "p-2 rounded-full",
-                      currentStepData?.type === 'highlight' && "bg-yellow-100 text-yellow-600",
-                      currentStepData?.type === 'success' && "bg-green-100 text-green-600",
-                      currentStepData?.type === 'feature' && "bg-blue-100 text-blue-600",
-                      (!currentStepData?.type || currentStepData?.type === 'default') && "bg-primary/10 text-primary"
-                    )}
-                  >
-                    <StepIcon className="h-5 w-5" />
-                  </motion.div>
-                  
-                  <div className="flex items-center gap-2">
-                    <Badge 
-                      variant="secondary" 
-                      className="text-xs font-medium px-2 py-1"
-                    >
-                      {currentStep + 1} de {steps.length}
-                    </Badge>
-                  </div>
+      {/* Card do Tour */}
+      <Card
+        ref={cardRef}
+        className={cn(
+          'fixed z-[9999] w-96 max-w-[90vw] shadow-2xl border-0 bg-white/95 backdrop-blur-md transition-all duration-300 transform',
+          'animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-4',
+          className
+        )}
+        style={{
+          top: cardPosition.top,
+          left: cardPosition.left,
+        }}
+      >
+        <CardContent className="p-6">
+          {/* Header */}
+          <div className="flex items-start justify-between mb-4">
+            <div className="flex items-center gap-3">
+              {currentStepData.icon && (
+                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white">
+                  {currentStepData.icon}
                 </div>
-                
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={skipTour}
-                  className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive transition-colors"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-
-              {/* Interactive Progress Dots */}
-              <div className="flex gap-1 mb-4">
-                {steps.map((_, index) => (
-                  <motion.button
-                    key={index}
-                    onClick={() => goToStep(index)}
-                    whileHover={{ scale: 1.2 }}
-                    whileTap={{ scale: 0.9 }}
-                    className={cn(
-                      "w-3 h-3 rounded-full transition-all duration-300 cursor-pointer",
-                      index <= currentStep 
-                        ? "bg-primary shadow-lg shadow-primary/30" 
-                        : "bg-muted hover:bg-muted-foreground/30",
-                      index === currentStep && "ring-2 ring-primary/50 ring-offset-2"
-                    )}
-                  />
-                ))}
-              </div>
-              
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-              >
-                <CardTitle className="flex items-center gap-2 text-xl font-bold">
-                  {currentStepData.title}
-                </CardTitle>
-                
-                <CardDescription className="mt-2 text-base leading-relaxed">
-                  {currentStepData.description}
-                </CardDescription>
-              </motion.div>
-            </CardHeader>
-            
-            <CardContent className="space-y-4">
-              {currentStepData.content && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.2 }}
-                  className="p-4 bg-gradient-to-br from-muted/50 to-muted/30 rounded-xl border border-border/50"
-                >
-                  {currentStepData.content}
-                </motion.div>
               )}
-              
-              <motion.div 
-                className="flex items-center justify-between pt-2"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={prevStep}
-                  disabled={isFirstStep}
-                  className="flex items-center gap-2 hover:bg-muted/60 transition-colors"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  Anterior
-                </Button>
-                
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={skipTour}
-                    className="flex items-center gap-2 hover:bg-muted/60 transition-colors"
-                  >
-                    <SkipForward className="h-4 w-4" />
-                    Pular
-                  </Button>
-                  
-                  <Button
-                    size="sm"
-                    onClick={nextStep}
-                    className={cn(
-                      "flex items-center gap-2 font-medium shadow-lg transition-all",
-                      "hover:shadow-xl hover:scale-105",
-                      isLastStep && "bg-green-600 hover:bg-green-700 text-white"
-                    )}
-                  >
-                    {isLastStep ? (
-                      <>
-                        <CheckCircle2 className="h-4 w-4" />
-                        Finalizar
-                      </>
-                    ) : (
-                      <>
-                        Próximo
-                        <ArrowRight className="h-4 w-4" />
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </motion.div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </AnimatePresence>
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">
+                  {currentStepData.title}
+                </h3>
+                <Badge variant="secondary" className="text-xs">
+                  {currentStep + 1} de {steps.length}
+                </Badge>
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSkip}
+              className="text-gray-500 hover:text-gray-700 p-1 h-auto"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="w-full bg-gray-200 rounded-full h-2 mb-4">
+            <div
+              className="bg-gradient-to-r from-blue-500 to-purple-600 h-2 rounded-full transition-all duration-300"
+              style={{ width: `${((currentStep + 1) / steps.length) * 100}%` }}
+            />
+          </div>
+
+          {/* Descrição */}
+          <p className="text-gray-600 mb-6 leading-relaxed">
+            {currentStepData.description}
+          </p>
+
+          {/* Botões */}
+          <div className="flex items-center justify-between">
+            <Button
+              variant="outline"
+              onClick={handlePrevious}
+              disabled={currentStep === 0}
+              className="flex items-center gap-2"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              Anterior
+            </Button>
+
+            <Button
+              variant="ghost"
+              onClick={handleSkip}
+              className="text-gray-500 hover:text-gray-700"
+            >
+              Pular Tour
+            </Button>
+
+            <Button
+              onClick={handleNext}
+              className="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white flex items-center gap-2"
+            >
+              {currentStep === steps.length - 1 ? 'Finalizar' : 'Próximo'}
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Estilos CSS para o spotlight */}
+      <style>{`
+        .tour-spotlight {
+          position: relative;
+          z-index: 9997;
+          border-radius: 8px;
+          box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.5), 0 0 0 8px rgba(59, 130, 246, 0.2);
+          animation: tour-pulse 2s infinite;
+        }
+
+        @keyframes tour-pulse {
+          0%, 100% {
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.5), 0 0 0 8px rgba(59, 130, 246, 0.2);
+          }
+          50% {
+            box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.7), 0 0 0 12px rgba(59, 130, 246, 0.3);
+          }
+        }
+
+        @keyframes tour-fade-in {
+          from {
+            opacity: 0;
+            transform: translateY(20px) scale(0.95);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        .tour-card-enter {
+          animation: tour-fade-in 0.3s ease-out;
+        }
+      `}</style>
     </>
   );
 };
 
-// Hook para gerenciar tours
-export const useTour = (tourName: string) => {
+// Hook para usar o tour
+export const useTour = () => {
   const [isOpen, setIsOpen] = useState(false);
-  
+  const [hasSeenTour, setHasSeenTour] = useState(false);
+
+  // Verificar se é a primeira visita
   useEffect(() => {
-    const hasSeenTour = localStorage.getItem(`tour-${tourName}-completed`);
-    if (!hasSeenTour) {
-      // Iniciar tour imediatamente sem delay
-      setIsOpen(true);
+    const tourCompleted = localStorage.getItem('azuria-tour-completed');
+    if (!tourCompleted) {
+      // Aguardar um pouco para a página carregar completamente
+      const timer = setTimeout(() => {
+        setIsOpen(true);
+      }, 1500);
+      return () => clearTimeout(timer);
     }
-  }, [tourName]);
+    setHasSeenTour(true);
+  }, []);
 
-  const startTour = () => setIsOpen(true);
-  const closeTour = () => setIsOpen(false);
-  const completeTour = () => {
-    localStorage.setItem(`tour-${tourName}-completed`, 'true');
-    setIsOpen(false);
-  };
-
-  const restartTour = () => {
-    localStorage.removeItem(`tour-${tourName}-completed`);
+  const startTour = useCallback(() => {
     setIsOpen(true);
-  };
+  }, []);
+
+  const closeTour = useCallback(() => {
+    setIsOpen(false);
+    // Marcar tour como concluído
+    localStorage.setItem('azuria-tour-completed', 'true');
+    setHasSeenTour(true);
+  }, []);
 
   return {
     isOpen,
     startTour,
     closeTour,
-    completeTour,
-    restartTour
+    hasSeenTour,
   };
 };
+
+// Componente do botão para iniciar o tour
+export const TourButton: React.FC<{
+  onClick: () => void;
+  className?: string;
+}> = ({ onClick, className }) => {
+  return (
+    <Button
+      onClick={onClick}
+      variant="outline"
+      size="sm"
+      className={cn(
+        'fixed bottom-6 right-6 z-50 bg-white/90 backdrop-blur-sm border-blue-200 text-blue-600 hover:bg-blue-50 hover:border-blue-300 shadow-lg',
+        'flex items-center gap-2 px-4 py-2 rounded-full transition-all duration-200 hover:scale-105',
+        className
+      )}
+      title="Repetir tour de apresentação"
+    >
+      🎯 Rever Tour
+    </Button>
+  );
+};
+
+export { InteractiveTour };
+export default InteractiveTour;
+export { TOUR_STEPS };
+export type { TourStep, InteractiveTourProps };

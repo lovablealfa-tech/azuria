@@ -1,7 +1,7 @@
-import { Button } from "@/components/ui/button";
-import { Calculator, RotateCcw } from "lucide-react";
-import { PdfExportDialog } from "@/components/pdf/PdfExportDialog";
-import type { CalculationResult } from "@/types/simpleCalculator";
+import { Button } from '@/components/ui/button';
+import { Calculator, RotateCcw } from 'lucide-react';
+import { PdfExportDialog } from '@/components/pdf/PdfExportDialog';
+import type { CalculationResult } from '@/types/simpleCalculator';
 
 interface ActionButtonsProps {
   calculatePrice: () => void;
@@ -20,7 +20,13 @@ interface ActionButtonsProps {
   result?: CalculationResult | null;
 }
 
-export default function ActionButtons({ calculatePrice, resetCalculator, isLoading, calculation, result }: ActionButtonsProps) {
+export default function ActionButtons({
+  calculatePrice,
+  resetCalculator,
+  isLoading,
+  calculation,
+  result,
+}: ActionButtonsProps) {
   return (
     <div className="space-y-6">
       {/* Botões principais */}
@@ -37,14 +43,14 @@ export default function ActionButtons({ calculatePrice, resetCalculator, isLoadi
               Calculando...
             </div>
           ) : (
-            "Calcular Preço"
+            'Calcular Preço'
           )}
         </Button>
-        
+
         <Button
           onClick={resetCalculator}
           variant="outline"
-          className="h-14 px-6 border-2 border-border/50 hover:border-primary/30 hover:bg-primary/5 transition-all duration-300"
+          className="h-14 px-6 border-2 border-gray-200 hover:border-primary/30 hover:bg-primary/5 transition-all duration-300"
         >
           <RotateCcw className="w-5 h-5" />
         </Button>
@@ -52,12 +58,9 @@ export default function ActionButtons({ calculatePrice, resetCalculator, isLoadi
 
       {/* Botão de exportação PDF */}
       {result && calculation && (
-        <div className="pt-4 border-t border-border/50">
+        <div className="pt-4 border-t border-gray-200">
           <div className="flex justify-center">
-            <PdfExportDialog 
-              calculation={calculation}
-              result={result}
-            />
+            <PdfExportDialog calculation={calculation} result={result} />
           </div>
         </div>
       )}

@@ -1,11 +1,10 @@
-
-import React from "react";
-import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Zap, Brain, Package2, TrendingUp, ArrowRight } from "lucide-react";
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Zap, Brain, Package2, TrendingUp, ArrowRight } from 'lucide-react';
 
 export default function IntelligentBatchBanner() {
   return (
@@ -14,10 +13,11 @@ export default function IntelligentBatchBanner() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.5 }}
       className="my-12"
+      data-tour="ai-features"
     >
       <Card className="relative overflow-hidden bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-50 border-purple-200">
         <div className="absolute inset-0 bg-gradient-to-r from-purple-600/5 to-blue-600/5" />
-        
+
         <div className="relative p-8">
           <div className="flex items-center gap-3 mb-4">
             <div className="flex items-center gap-2">
@@ -37,10 +37,11 @@ export default function IntelligentBatchBanner() {
               <h3 className="text-2xl md:text-3xl font-bold mb-4 bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent">
                 Calculadora em Lote + IA
               </h3>
-              
+
               <p className="text-gray-700 mb-6 text-lg">
-                Revolucione sua estratégia de precificação com nossa nova ferramenta que combina 
-                cálculos em lote, inteligência artificial e análise competitiva em tempo real.
+                Revolucione sua estratégia de precificação com nossa nova
+                ferramenta que combina cálculos em lote, inteligência artificial
+                e análise competitiva em tempo real.
               </p>
 
               <div className="grid grid-cols-2 gap-4 mb-6">
@@ -63,7 +64,10 @@ export default function IntelligentBatchBanner() {
               </div>
 
               <Link to="/calculadora-lotes-inteligente">
-                <Button size="lg" className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700">
+                <Button
+                  size="lg"
+                  className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700"
+                >
                   Experimentar Agora
                   <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>
@@ -74,16 +78,28 @@ export default function IntelligentBatchBanner() {
               <div className="bg-white rounded-lg shadow-lg p-6 border">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Lote 1 (50 unidades)</span>
-                    <Badge className="bg-purple-100 text-purple-700">IA: R$ 85,90</Badge>
+                    <span className="text-sm text-gray-600">
+                      Lote 1 (50 unidades)
+                    </span>
+                    <Badge className="bg-purple-100 text-purple-700">
+                      IA: R$ 85,90
+                    </Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Lote 2 (100 unidades)</span>
-                    <Badge className="bg-green-100 text-green-700">Competitivo</Badge>
+                    <span className="text-sm text-gray-600">
+                      Lote 2 (100 unidades)
+                    </span>
+                    <Badge className="bg-green-100 text-green-700">
+                      Competitivo
+                    </Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Lote 3 (200 unidades)</span>
-                    <Badge className="bg-blue-100 text-blue-700">Otimizado</Badge>
+                    <span className="text-sm text-gray-600">
+                      Lote 3 (200 unidades)
+                    </span>
+                    <Badge className="bg-blue-100 text-blue-700">
+                      Otimizado
+                    </Badge>
                   </div>
                   <div className="pt-2 border-t">
                     <div className="flex items-center justify-between text-sm font-medium">
@@ -93,7 +109,7 @@ export default function IntelligentBatchBanner() {
                   </div>
                 </div>
               </div>
-              
+
               <div className="absolute -top-2 -right-2">
                 <div className="p-2 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-full shadow-lg">
                   <Zap className="h-4 w-4 text-white" />
